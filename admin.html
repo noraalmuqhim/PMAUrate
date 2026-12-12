@@ -1,0 +1,183 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex">
+  <title>لوحة التحكم — PMAUrate</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/css/style.css">
+</head>
+<body>
+  <header class="site">
+    <div class="wrap">
+      <a class="logo" href="/">PMAU<span>rate</span></a>
+      <nav><button id="logout" class="link-btn" style="color:#dbe7f0" hidden>تسجيل خروج</button></nav>
+    </div>
+  </header>
+
+  <main class="wrap">
+    <div id="msg"></div>
+
+    <!-- تسجيل الدخول -->
+    <form id="login" class="card" style="max-width:380px;margin:0 auto" hidden>
+      <h2 style="margin-top:0">دخول الأدمن</h2>
+      <div class="field"><label class="title" for="email">الإيميل</label><input id="email" type="email" autocomplete="username" required></div>
+      <div class="field"><label class="title" for="password">كلمة المرور</label><input id="password" type="password" autocomplete="current-password" required></div>
+      <button class="btn" type="submit">دخول</button>
+    </form>
+
+    <!-- اللوحة -->
+    <div id="panel" hidden>
+      <div class="tags" style="margin-bottom:18px">
+        <button class="chip active" data-tab="pending">بانتظار المراجعة <span id="nPending"></span></button>
+        <button class="chip" data-tab="reports">البلاغات <span id="nReports"></span></button>
+        <button class="chip" data-tab="manage">الدكاترة والمقررات</button>
+      </div>
+
+      <section id="tab-pending" class="list"></section>
+      <section id="tab-reports" class="list" hidden></section>
+
+      <section id="tab-manage" hidden>
+        <form id="addForm" class="card">
+          <h3 style="margin-top:0">ربط دكتور بمقرر</h3>
+          <p class="hint">إذا الدكتور أو المقرر مو موجود، ينضاف تلقائيًا.</p>
+          <div class="field"><label class="title" for="pName">اسم الدكتور/ة</label><input id="pName" type="text" list="profNames" required></div>
+          <datalist id="profNames"></datalist>
+          <div class="field"><label class="title" for="cCode">رمز المقرر</label><input id="cCode" type="text" placeholder="CS231" dir="ltr" required></div>
+          <div class="field"><label class="title" for="cName">اسم المقرر (اختياري)</label><input id="cName" type="text"></div>
+          <button class="btn" type="submit">حفظ</button>
+        </form>
+      </section>
+    </div>
+  </main>
+
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="/js/config.js"></script>
+  <script src="/js/common.js"></script>
+  <script>
+    const msg = document.getElementById('msg');
+    const flash = (text, ok = true) => { msg.innerHTML = `<div class="notice ${ok ? 'ok' : 'error'}">${esc(text)}</div>`; };
+    let profMap = {};
+
+    function reviewCard(r, actions) {
+      return `<div class="card review" id="rv${r.id}">
+        <div class="row">
+          <span><strong>${esc(profMap[r.professor_id] || '؟')}</strong> <span class="tag" dir="ltr">${esc(r.course_code)}</span>
+            ${r.mode ? `<span class="tag">${esc(r.mode)}</span>` : ''}</span>
+          <span>${stars(r.overall)}</span>
+        </div>
+        <div class="mini">${CRITERIA.map(([k, l]) => r[k] ? `<span>${l}: ${r[k]}/5</span>` : '').join('')}
+          <span>${new Date(r.created_at).toLocaleString('ar-SA-u-ca-gregory')}</span></div>
+        ${r.comment ? `<p>${esc(r.comment)}</p>` : '<p class="hint">بدون تعليق</p>'}
+        <div style="display:flex;gap:8px;margin-top:10px">${actions}</div>
+      </div>`;
+    }
+
+    async function loadPending() {
+      const el = document.getElementById('tab-pending');
+      const { data, error } = await db.from('reviews').select('*').eq('status', 'pending').order('created_at');
+      if (error) return showError(el, error.message);
+      document.getElementById('nPending').textContent = data.length ? `(${data.length})` : '';
+      el.innerHTML = data.length ? data.map(r => reviewCard(r, `
+        <button class="btn ok small" onclick="setStatus(${r.id}, 'approved')">اعتماد</button>
+        <button class="btn bad small" onclick="setStatus(${r.id}, 'rejected')">رفض</button>`)).join('')
+        : '<div class="empty">ما فيه تقييمات تنتظر المراجعة 🎉</div>';
+    }
+
+    async function loadReports() {
+      const el = document.getElementById('tab-reports');
+      const { data, error } = await db.from('reports').select('id, reason, created_at, reviews(*)').order('created_at');
+      if (error) return showError(el, error.message);
+      document.getElementById('nReports').textContent = data.length ? `(${data.length})` : '';
+      el.innerHTML = data.length ? data.map(rep => `
+        <div class="notice warn" style="margin:14px 0 6px">سبب البلاغ: ${esc(rep.reason || 'بدون سبب')}</div>
+        ${rep.reviews ? reviewCard(rep.reviews, `
+          <button class="btn bad small" onclick="deleteReview(${rep.reviews.id})">حذف التقييم</button>
+          <button class="btn ghost small" onclick="dismiss(${rep.id})">تجاهل البلاغ</button>`) : ''}`).join('')
+        : '<div class="empty">ما فيه بلاغات</div>';
+    }
+
+    async function setStatus(id, status) {
+      const { error } = await db.from('reviews').update({ status }).eq('id', id);
+      if (error) return flash(error.message, false);
+      document.getElementById('rv' + id)?.remove();
+      loadPending();
+    }
+    async function deleteReview(id) {
+      if (!confirm('متأكدة تبين تحذفين التقييم نهائيًا؟')) return;
+      const { error } = await db.from('reviews').delete().eq('id', id);
+      if (error) return flash(error.message, false);
+      flash('انحذف التقييم.'); loadReports();
+    }
+    async function dismiss(id) {
+      const { error } = await db.from('reports').delete().eq('id', id);
+      if (error) return flash(error.message, false);
+      loadReports();
+    }
+
+    async function loadProfs() {
+      const { data } = await db.from('professors').select('id,name');
+      profMap = Object.fromEntries((data || []).map(p => [p.id, p.name]));
+      document.getElementById('profNames').innerHTML = (data || []).map(p => `<option value="${esc(p.name)}">`).join('');
+    }
+
+    document.getElementById('addForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const name = document.getElementById('pName').value.trim();
+      const code = document.getElementById('cCode').value.toUpperCase().replace(/\s+/g, '');
+      const cname = document.getElementById('cName').value.trim();
+      if (!/^[A-Z]{2,5}\d{3}[A-Z]?$/.test(code)) return flash('رمز المقرر غلط. مثال: CS231', false);
+
+      let { data: prof } = await db.from('professors').select('id').eq('name', name).maybeSingle();
+      if (!prof) {
+        const r = await db.from('professors').insert({ name }).select('id').single();
+        if (r.error) return flash(r.error.message, false);
+        prof = r.data;
+      }
+      const { data: course } = await db.from('courses').select('code,name').eq('code', code).maybeSingle();
+      if (!course) {
+        const r = await db.from('courses').insert({ code, name: cname || null });
+        if (r.error) return flash(r.error.message, false);
+      } else if (cname && !course.name) {
+        await db.from('courses').update({ name: cname }).eq('code', code);
+      }
+      const l = await db.from('professor_courses').upsert({ professor_id: prof.id, course_code: code });
+      if (l.error) return flash(l.error.message, false);
+      flash(`تم: ${name} ← ${code}`);
+      e.target.reset(); loadProfs();
+    });
+
+    document.querySelectorAll('[data-tab]').forEach(b => b.onclick = () => {
+      document.querySelectorAll('[data-tab]').forEach(x => x.classList.toggle('active', x === b));
+      ['pending', 'reports', 'manage'].forEach(t => document.getElementById('tab-' + t).hidden = t !== b.dataset.tab);
+    });
+
+    async function start() {
+      const { data: { session } } = await db.auth.getSession();
+      if (!session) { document.getElementById('login').hidden = false; return; }
+      const { data: admin } = await db.from('admins').select('user_id').eq('user_id', session.user.id).maybeSingle();
+      document.getElementById('logout').hidden = false;
+      if (!admin) return flash('هذا الحساب مو أدمن. أضيفيه لجدول admins (الطريقة في README).', false);
+      document.getElementById('login').hidden = true;
+      document.getElementById('panel').hidden = false;
+      await loadProfs();
+      loadPending(); loadReports();
+    }
+
+    document.getElementById('login').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const { error } = await db.auth.signInWithPassword({
+        email: document.getElementById('email').value,
+        password: document.getElementById('password').value,
+      });
+      if (error) return flash('الإيميل أو كلمة المرور غلط.', false);
+      msg.innerHTML = ''; start();
+    });
+    document.getElementById('logout').onclick = async () => { await db.auth.signOut(); location.reload(); };
+
+    if (db) start();
+  </script>
+</body>
+</html>

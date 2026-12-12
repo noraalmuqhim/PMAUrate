@@ -1,0 +1,98 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>PMAUrate — اختر دكتورك بثقة</title>
+  <meta name="description" content="آراء الطلاب والطالبات في دكاترة مقررات التخصص. مبادرة طلابية مستقلة.">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/css/style.css">
+</head>
+<body>
+  <header class="site">
+    <div class="wrap">
+      <a class="logo" href="/">PMAU<span>rate</span></a>
+      <nav><a href="/add">أضف تقييم</a><a href="/about">عن الموقع</a></nav>
+    </div>
+  </header>
+
+  <main class="wrap">
+    <section class="hero">
+      <h1>اختر دكتورك بثقة</h1>
+      <p>تجارب حقيقية من الطلاب والطالبات في مقررات التخصص</p>
+      <input id="q" class="search" type="search" placeholder="ابحث برمز المقرر أو اسم الدكتور… مثال: CS231" autocomplete="off">
+    </section>
+
+    <div id="profSection" hidden>
+      <h2 class="section">الدكاترة</h2>
+      <div id="profs" class="grid"></div>
+    </div>
+
+    <h2 class="section">المقررات</h2>
+    <div id="courses" class="grid"><div class="empty">جاري التحميل…</div></div>
+  </main>
+
+  <footer class="site">
+    <div class="wrap">PMAUrate مبادرة طلابية مستقلة وغير رسمية، وما تمثّل الجامعة. الآراء تعبّر عن أصحابها.</div>
+  </footer>
+
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="/js/config.js"></script>
+  <script src="/js/common.js"></script>
+  <script>
+    let courses = [], profs = [], links = [], stats = [];
+
+    function norm(s) { return String(s || '').toLowerCase().replace(/\s+/g, ''); }
+
+    function render() {
+      const q = norm(document.getElementById('q').value);
+
+      // المقررات
+      const courseList = courses.filter(c => !q || norm(c.code).includes(q) || norm(c.name).includes(q));
+      const coursesEl = document.getElementById('courses');
+      coursesEl.innerHTML = courseList.length ? courseList.map(c => {
+        const n = links.filter(l => l.course_code === c.code).length;
+        return `<a class="card" href="/course?code=${encodeURIComponent(c.code)}">
+          <div class="code">${esc(c.code)}</div>
+          <div>${esc(c.name || '')}</div>
+          <div class="sub">${n} ${n === 1 ? 'دكتور' : 'دكاترة'}</div>
+        </a>`;
+      }).join('') : '<div class="empty">ما فيه مقررات مطابقة</div>';
+
+      // الدكاترة (تظهر بس وقت البحث)
+      const section = document.getElementById('profSection');
+      if (!q) { section.hidden = true; return; }
+      const profList = profs.filter(p => norm(p.name).includes(q));
+      section.hidden = profList.length === 0;
+      document.getElementById('profs').innerHTML = profList.map(p => {
+        const s = stats.filter(x => x.professor_id === p.id);
+        const count = s.reduce((a, x) => a + x.review_count, 0);
+        const avg = count ? s.reduce((a, x) => a + x.avg_overall * x.review_count, 0) / count : null;
+        return `<a class="card" href="/professor?id=${p.id}">
+          <div><strong>${esc(p.name)}</strong></div>
+          <div>${avg ? stars(avg) + ' <span class="score">' + fmt(avg) + '</span>' : '<span class="sub">لا توجد تقييمات بعد</span>'}</div>
+          <div class="sub">${count} تقييم</div>
+        </a>`;
+      }).join('');
+    }
+
+    async function load() {
+      if (!db) return;
+      const [c, p, l, s] = await Promise.all([
+        db.from('courses').select('code,name').order('code'),
+        db.from('professors').select('id,name').order('name'),
+        db.from('professor_courses').select('professor_id,course_code'),
+        db.from('professor_course_stats').select('professor_id,review_count,avg_overall'),
+      ]);
+      const err = c.error || p.error || l.error || s.error;
+      if (err) return showError(document.getElementById('courses'), 'ما قدرنا نحمّل البيانات: ' + err.message);
+      courses = c.data; profs = p.data; links = l.data; stats = s.data;
+      render();
+    }
+
+    document.getElementById('q').addEventListener('input', render);
+    load();
+  </script>
+</body>
+</html>

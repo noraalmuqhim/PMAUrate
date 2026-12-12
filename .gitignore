@@ -1,0 +1,9 @@
+node_modules/
+.env
+.env.*
+.vercel/
+# البيانات الخام فيها معلومات شخصية: لا ترفعينها
+data/raw/
+*.xlsx
+*.csv
+.DS_Store

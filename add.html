@@ -1,0 +1,192 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>أضف تقييم — PMAUrate</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/css/style.css">
+</head>
+<body>
+  <header class="site">
+    <div class="wrap">
+      <a class="logo" href="/">PMAU<span>rate</span></a>
+      <nav><a href="/add">أضف تقييم</a><a href="/about">عن الموقع</a></nav>
+    </div>
+  </header>
+
+  <main class="wrap" style="max-width:640px">
+    <h1 style="margin-top:0">أضف تقييم</h1>
+
+    <div class="notice info">
+      <strong>قبل ما تكتب:</strong>
+      <ul class="rules">
+        <li>تكلّم عن تجربتك الدراسية (الشرح، الاختبارات، التعامل)، مو عن شخص الدكتور.</li>
+        <li>بدون ألفاظ مسيئة أو اتهامات.</li>
+        <li>لا تكتب أسماء طلاب أو أرقام أو إيميلات أو أي معلومات شخصية.</li>
+        <li>التقييم ما يظهر إلا بعد المراجعة. اسمك ما ينحفظ.</li>
+      </ul>
+    </div>
+
+    <div id="msg"></div>
+
+    <form id="form" class="card" novalidate>
+      <div class="field">
+        <label class="title" for="course">المقرر</label>
+        <select id="course" required><option value="">اختر المقرر…</option></select>
+      </div>
+
+      <div class="field">
+        <label class="title" for="prof">الدكتور</label>
+        <select id="prof" required disabled><option value="">اختر المقرر أول</option></select>
+      </div>
+
+      <div id="rates"></div>
+
+      <div class="field">
+        <span class="title">طريقة المقرر</span>
+        <div class="radio-row">
+          <label><input type="radio" name="mode" value="حضوري">حضوري</label>
+          <label><input type="radio" name="mode" value="أونلاين">أونلاين</label>
+        </div>
+      </div>
+
+      <div class="field">
+        <label class="title" for="comment">تعليقك (اختياري)</label>
+        <textarea id="comment" maxlength="600" placeholder="مثال: الشرح مرتب والاختبارات من السلايدات، بس الرد على الإيميل يتأخر."></textarea>
+        <div class="hint"><span id="count">0</span>/600</div>
+      </div>
+
+      <div class="field">
+        <label><input type="checkbox" id="agree"> أتعهد إن تقييمي صادق ويلتزم بالشروط فوق</label>
+      </div>
+
+      <div id="turnstile" class="field"></div>
+
+      <button class="btn" type="submit" id="submit">إرسال التقييم</button>
+    </form>
+  </main>
+
+  <footer class="site">
+    <div class="wrap">PMAUrate مبادرة طلابية مستقلة وغير رسمية، وما تمثّل الجامعة. الآراء تعبّر عن أصحابها.</div>
+  </footer>
+
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="/js/config.js"></script>
+  <script src="/js/common.js"></script>
+  <script>
+    const RATES = [['overall', 'التجربة العامة مع الدكتور/ة', true], ...CRITERIA.map(([k, l]) => [k, l, false])];
+    const form = document.getElementById('form');
+    const courseSel = document.getElementById('course');
+    const profSel = document.getElementById('prof');
+    const msg = document.getElementById('msg');
+    let links = [];
+    let turnstileToken = '';
+
+    // نجوم التقييم
+    document.getElementById('rates').innerHTML = RATES.map(([k, label, req]) => `
+      <div class="field">
+        <span class="title">${label}${req ? ' <span style="color:var(--bad)">*</span>' : ' <span class="hint">(اختياري)</span>'}</span>
+        <div class="rate">
+          ${[5, 4, 3, 2, 1].map(n => `
+            <input type="radio" id="${k}${n}" name="${k}" value="${n}">
+            <label for="${k}${n}" title="${n}">★</label>`).join('')}
+        </div>
+      </div>`).join('');
+
+    const comment = document.getElementById('comment');
+    comment.addEventListener('input', () => document.getElementById('count').textContent = comment.value.length);
+
+    function fillProfs() {
+      const code = courseSel.value;
+      const list = links.filter(l => l.course_code === code).sort((a, b) => a.professors.name.localeCompare(b.professors.name, 'ar'));
+      profSel.disabled = !code;
+      profSel.innerHTML = `<option value="">${code ? 'اختر الدكتور…' : 'اختر المقرر أول'}</option>` +
+        list.map(l => `<option value="${l.professors.id}">${esc(l.professors.name)}</option>`).join('');
+    }
+    courseSel.addEventListener('change', fillProfs);
+
+    // Turnstile (إذا مفعّل)
+    const siteKey = (window.PMAU_CONFIG || {}).TURNSTILE_SITE_KEY;
+    if (siteKey) {
+      window.onTurnstileLoad = () => turnstile.render('#turnstile', {
+        sitekey: siteKey, language: 'ar',
+        callback: t => turnstileToken = t,
+        'expired-callback': () => turnstileToken = '',
+      });
+      const s = document.createElement('script');
+      s.src = 'https://challenges.cloudflare.com/turnstile/v0/api.js?onload=onTurnstileLoad&render=explicit';
+      s.async = true;
+      document.head.appendChild(s);
+    }
+
+    form.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const val = name => form.querySelector(`input[name="${name}"]:checked`)?.value || null;
+      const data = {
+        course_code: courseSel.value,
+        professor_id: Number(profSel.value),
+        mode: val('mode'),
+        comment: comment.value.trim(),
+        turnstile_token: turnstileToken,
+      };
+      RATES.forEach(([k]) => data[k] = val(k) ? Number(val(k)) : null);
+
+      if (!data.course_code || !data.professor_id) return showError(msg, 'اختر المقرر والدكتور.');
+      if (!data.overall) return showError(msg, 'حط التقييم العام على الأقل.');
+      if (!document.getElementById('agree').checked) return showError(msg, 'لازم توافق على الشروط.');
+      if (siteKey && !turnstileToken) return showError(msg, 'كمّل التحقق قبل الإرسال.');
+
+      const key = `pmau_reviewed_${data.professor_id}_${data.course_code}`;
+      try {
+        if (localStorage.getItem(key)) return showError(msg, 'سبق وقيّمت هذا الدكتور في هذا المقرر من هذا الجهاز.');
+      } catch {}
+
+      const btn = document.getElementById('submit');
+      btn.disabled = true; btn.textContent = 'جاري الإرسال…';
+      try {
+        const res = await fetch('/api/submit', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(data),
+        });
+        const out = await res.json().catch(() => ({}));
+        if (!res.ok) throw new Error(out.error || 'صار خطأ، حاول مرة ثانية.');
+        try { localStorage.setItem(key, '1'); } catch {}
+        form.hidden = true;
+        msg.innerHTML = `<div class="notice ok">وصل تقييمك، شكرًا لك! بيظهر بعد المراجعة.
+          <br><a href="/professor?id=${data.professor_id}">ارجع لصفحة الدكتور</a></div>`;
+      } catch (err) {
+        showError(msg, err.message);
+        if (window.turnstile) { turnstile.reset(); turnstileToken = ''; }
+      } finally {
+        btn.disabled = false; btn.textContent = 'إرسال التقييم';
+      }
+      msg.scrollIntoView({ behavior: 'smooth' });
+    });
+
+    (async function () {
+      if (!db) return;
+      const [c, l] = await Promise.all([
+        db.from('courses').select('code,name').order('code'),
+        db.from('professor_courses').select('course_code, professors(id,name)'),
+      ]);
+      if (c.error || l.error) return showError(msg, 'ما قدرنا نحمّل المقررات.');
+      links = l.data;
+      courseSel.innerHTML = '<option value="">اختر المقرر…</option>' +
+        c.data.map(x => `<option value="${esc(x.code)}">${esc(x.code)}${x.name ? ' — ' + esc(x.name) : ''}</option>`).join('');
+
+      const pc = (param('course') || '').toUpperCase();
+      const pp = param('prof');
+      if (pc) { courseSel.value = pc; }
+      else if (pp) {
+        const first = links.find(x => String(x.professors.id) === pp);
+        if (first) courseSel.value = first.course_code;
+      }
+      fillProfs();
+      if (pp) profSel.value = pp;
+    })();
+  </script>
+</body>
+</html>

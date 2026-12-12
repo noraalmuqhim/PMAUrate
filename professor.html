@@ -1,0 +1,123 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>الدكتور — PMAUrate</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/css/style.css">
+</head>
+<body>
+  <header class="site">
+    <div class="wrap">
+      <a class="logo" href="/">PMAU<span>rate</span></a>
+      <nav><a href="/add">أضف تقييم</a><a href="/about">عن الموقع</a></nav>
+    </div>
+  </header>
+
+  <main class="wrap">
+    <div id="msg"></div>
+    <div class="row stack">
+      <h1 id="name" style="margin:0">…</h1>
+      <a id="addBtn" class="btn" href="/add">قيّم هذا الدكتور</a>
+    </div>
+
+    <div class="tags" id="chips" style="margin:16px 0"></div>
+
+    <div class="card" id="summary"></div>
+
+    <h2 class="section">آراء الطلاب</h2>
+    <div id="reviews" class="list"></div>
+  </main>
+
+  <footer class="site">
+    <div class="wrap">PMAUrate مبادرة طلابية مستقلة وغير رسمية، وما تمثّل الجامعة. الآراء تعبّر عن أصحابها.</div>
+  </footer>
+
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="/js/config.js"></script>
+  <script src="/js/common.js"></script>
+  <script>
+    const id = Number(param('id'));
+    let course = (param('course') || '').toUpperCase() || null;
+    let reviews = [], courses = [];
+
+    function avg(list, key) {
+      const v = list.map(r => r[key]).filter(x => x);
+      return v.length ? v.reduce((a, b) => a + b, 0) / v.length : null;
+    }
+
+    function render() {
+      document.getElementById('chips').innerHTML =
+        `<button class="chip ${!course ? 'active' : ''}" data-c="">كل المقررات</button>` +
+        courses.map(c => `<button class="chip ${course === c ? 'active' : ''}" data-c="${esc(c)}" dir="ltr">${esc(c)}</button>`).join('');
+      document.querySelectorAll('.chip').forEach(b => b.onclick = () => { course = b.dataset.c || null; render(); });
+      document.getElementById('addBtn').href = `/add?prof=${id}` + (course ? `&course=${encodeURIComponent(course)}` : '');
+
+      const list = course ? reviews.filter(r => r.course_code === course) : reviews;
+      const overall = avg(list, 'overall');
+      const modes = ['حضوري', 'أونلاين'].map(m => [m, list.filter(r => r.mode === m).length]).filter(x => x[1]);
+
+      document.getElementById('summary').innerHTML = list.length ? `
+        <div class="row stack" style="align-items:flex-start;gap:24px">
+          <div style="text-align:center;min-width:130px">
+            <div class="big-score">${fmt(overall)}</div>
+            <div>${stars(overall)}</div>
+            <div class="sub">${list.length} تقييم</div>
+          </div>
+          <div class="bars" style="flex:1;width:100%">
+            ${CRITERIA.map(([k, label]) => {
+              const a = avg(list, k);
+              return a ? `<div><div class="bar-label"><span>${label}</span><span>${fmt(a)}</span></div>
+                <div class="bar"><i style="width:${a / 5 * 100}%"></i></div></div>` : '';
+            }).join('')}
+            ${modes.length ? `<div class="sub">${modes.map(([m, n]) => `${m}: ${n}`).join(' · ')}</div>` : ''}
+          </div>
+        </div>` : '<div class="empty">لا توجد تقييمات بعد. كن أول من يقيّم!</div>';
+
+      document.getElementById('reviews').innerHTML = list.map(r => `
+        <div class="card review">
+          <div class="row">
+            <span>${stars(r.overall)} <span class="tag" dir="ltr">${esc(r.course_code)}</span>
+              ${r.mode ? `<span class="tag">${esc(r.mode)}</span>` : ''}</span>
+            <span class="meta">${monthLabel(r.created_at)}</span>
+          </div>
+          <div class="mini">
+            ${CRITERIA.map(([k, label]) => r[k] ? `<span>${label}: ${r[k]}/5</span>` : '').join('')}
+          </div>
+          ${r.comment ? `<p>${esc(r.comment)}</p>` : ''}
+          <div style="text-align:left;margin-top:6px">
+            <button class="link-btn" onclick="report(${r.id}, this)">إبلاغ</button>
+          </div>
+        </div>`).join('');
+    }
+
+    async function report(reviewId, btn) {
+      const reason = prompt('ليش تبلّغ عن هذا التقييم؟ (اختياري)');
+      if (reason === null) return;
+      const { error } = await db.from('reports').insert({ review_id: reviewId, reason: reason.slice(0, 300) || null });
+      btn.textContent = error ? 'صار خطأ' : 'تم الإبلاغ، شكرًا';
+      btn.disabled = true;
+    }
+
+    (async function () {
+      if (!db) return;
+      const [p, r] = await Promise.all([
+        db.from('professors').select('id,name').eq('id', id).maybeSingle(),
+        db.from('reviews')
+          .select('id,course_code,clarity,responsiveness,grading_time,fairness,overall,mode,comment,created_at')
+          .eq('professor_id', id).eq('status', 'approved').order('created_at', { ascending: false }),
+      ]);
+      if (p.error || r.error || !p.data) return showError(document.getElementById('msg'), 'الدكتور غير موجود.');
+      document.title = `${p.data.name} — PMAUrate`;
+      document.getElementById('name').textContent = p.data.name;
+      reviews = r.data;
+      const l = await db.from('professor_courses').select('course_code').eq('professor_id', id);
+      courses = [...new Set([...(l.data || []).map(x => x.course_code), ...reviews.map(x => x.course_code)])].sort();
+      if (course && !courses.includes(course)) course = null;
+      render();
+    })();
+  </script>
+</body>
+</html>
