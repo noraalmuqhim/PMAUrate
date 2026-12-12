@@ -53,9 +53,8 @@ header.site .wrap {
 .logo { display: inline-flex; align-items: center; gap: 10px; color: var(--ink); font-weight: 700; font-size: 1.15rem; }
 .logo:hover { text-decoration: none; }
 .logo::before {
-  content: "\f005"; font-family: "Font Awesome 6 Free"; font-weight: 900; font-size: .9rem;
-  display: grid; place-items: center; width: 34px; height: 34px; border-radius: 10px;
-  background: var(--grad); color: #fff;
+  content: ""; width: 34px; height: 34px; border-radius: 10px;
+  background: url("../favicon.svg?v=8") center / cover no-repeat;
 }
 .logo bdi span { color: var(--accent); }
 header.site nav { display: flex; gap: 6px; }
