@@ -353,31 +353,36 @@ def main(xlsx, out_dir):
         "begin;",
         "",
     ]
+    # المقررات
+    vals = []
     for c in all_courses:
         majors = "array[" + ", ".join(sql(m) for m in sorted(COURSE_MAJORS[c])) + "]::text[]"
-        lines.append(
-            f"insert into courses (code, name, majors) values ({sql(c)}, {sql(COURSE_NAMES.get(c))}, {majors}) "
-            "on conflict (code) do update set name = excluded.name, majors = excluded.majors;")
-    lines.append("")
-    for k in used_profs:
-        lines.append(f"insert into professors (name) values ({sql(display[k])}) on conflict (name) do nothing;")
-    lines.append("")
-    for k in used_profs:
-        for c in sorted(prof_courses[k]):
-            lines.append(
-                "insert into professor_courses (professor_id, course_code) "
-                f"select id, {sql(c)} from professors where name = {sql(display[k])} on conflict do nothing;"
-            )
-    lines.append("")
+        vals.append(f"({sql(c)}, {sql(COURSE_NAMES.get(c))}, {majors})")
+    lines.append("insert into courses (code, name, majors) values\n" + ",\n".join(vals)
+                 + "\non conflict (code) do update set name = excluded.name, majors = excluded.majors;")
+
+    # الدكاترة بأرقام ثابتة عشان الملف يصير أصغر
+    pid = {k: i + 1 for i, k in enumerate(used_profs)}
+    lines.append("insert into professors (id, name) overriding system value values\n"
+                 + ",\n".join(f"({pid[k]}, {sql(display[k])})" for k in used_profs) + ";")
+    lines.append("select setval(pg_get_serial_sequence('professors', 'id'), (select max(id) from professors));")
+
+    lines.append("insert into professor_courses (professor_id, course_code) values\n"
+                 + ",\n".join(f"({pid[k]}, {sql(c)})" for k in used_profs for c in sorted(prof_courses[k])) + ";")
+
+    cols = ("clarity", "responsiveness", "grading_time", "fairness", "overall", "mode")
+    rows_sql = []
     for x in reviews:
-        cols = ("clarity", "responsiveness", "grading_time", "fairness", "overall", "mode")
-        vals = ", ".join(sql(x[c]) for c in cols)
-        lines.append(
-            "insert into reviews (professor_id, course_code, clarity, responsiveness, grading_time, fairness, "
-            "overall, mode, comment, comment_status, flagged, status, source, created_at) "
-            f"select id, {sql(x['course'])}, {vals}, {sql(x['comment'])}, 'pending', {sql(x['flagged'])}, "
-            f"'approved', 'form', {sql(x['month'])} from professors where name = {sql(display[x['prof']])};"
-        )
+        v = ", ".join(sql(x[c]) for c in cols)
+        rows_sql.append(f"({pid[x['prof']]}, {sql(x['course'])}, {v}, {sql(x['comment'])}, {sql(x['flagged'])}, "
+                        f"{sql(x['month'])})")
+    lines.append("insert into reviews (professor_id, course_code, clarity, responsiveness, grading_time, fairness, "
+                 "overall, mode, comment, flagged, created_at, status, source)\n"
+                 "select professor_id, course_code, clarity::smallint, responsiveness::smallint, grading_time::smallint, "
+                 "fairness::smallint, overall::smallint, mode, comment, flagged::boolean, created_at::timestamptz, "
+                 "'approved', 'form' from (values\n" + ",\n".join(rows_sql)
+                 + "\n) v(professor_id, course_code, clarity, responsiveness, grading_time, fairness, overall, mode, "
+                 "comment, flagged, created_at);")
     lines += ["", "commit;", ""]
     with open(os.path.join(out_dir, "seed.sql"), "w", encoding="utf-8") as f:
         f.write("\n".join(lines))
