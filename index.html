@@ -29,7 +29,7 @@
       <div id="profs" class="grid"></div>
     </div>
 
-    <h2 class="section">المقررات</h2>
+    <h2 class="section" id="coursesTitle">المقررات</h2>
     <div id="courses" class="grid"><div class="empty">جاري التحميل…</div></div>
   </main>
 
@@ -44,6 +44,9 @@
     let courses = [], profs = [], links = [], stats = [];
 
     function norm(s) { return String(s || '').toLowerCase().replace(/\s+/g, ''); }
+    function normName(s) {
+      return norm(s).replace(/[أإآ]/g, 'ا').replace(/ة/g, 'ه').replace(/ى/g, 'ي');
+    }
 
     function render() {
       const q = norm(document.getElementById('q').value);
@@ -60,18 +63,21 @@
         </a>`;
       }).join('') : '<div class="empty">ما فيه مقررات مطابقة</div>';
 
+      const hideCourses = q && !courseList.length && profs.some(p => normName(p.name).includes(normName(q)));
+      coursesEl.hidden = document.getElementById('coursesTitle').hidden = hideCourses;
+
       // الدكاترة (تظهر بس وقت البحث)
       const section = document.getElementById('profSection');
       if (!q) { section.hidden = true; return; }
-      const profList = profs.filter(p => norm(p.name).includes(q));
+      const profList = profs.filter(p => normName(p.name).includes(normName(q))).slice(0, 24);
       section.hidden = profList.length === 0;
       document.getElementById('profs').innerHTML = profList.map(p => {
         const s = stats.filter(x => x.professor_id === p.id);
         const count = s.reduce((a, x) => a + x.review_count, 0);
-        const avg = count ? s.reduce((a, x) => a + x.avg_overall * x.review_count, 0) / count : null;
+        const pct = count ? Math.round(s.reduce((a, x) => a + x.pct_positive * x.review_count, 0) / count) : null;
         return `<a class="card" href="/professor?id=${p.id}">
           <div><strong>${esc(p.name)}</strong></div>
-          <div>${avg ? stars(avg) + ' <span class="score">' + fmt(avg) + '</span>' : '<span class="sub">لا توجد تقييمات بعد</span>'}</div>
+          <div style="margin:4px 0">${pctBadge(pct)}</div>
           <div class="sub">${count} تقييم</div>
         </a>`;
       }).join('');
@@ -83,7 +89,7 @@
         db.from('courses').select('code,name').order('code'),
         db.from('professors').select('id,name').order('name'),
         db.from('professor_courses').select('professor_id,course_code'),
-        db.from('professor_course_stats').select('professor_id,review_count,avg_overall'),
+        db.from('professor_course_stats').select('professor_id,review_count,pct_positive'),
       ]);
       const err = c.error || p.error || l.error || s.error;
       if (err) return showError(document.getElementById('courses'), 'ما قدرنا نحمّل البيانات: ' + err.message);

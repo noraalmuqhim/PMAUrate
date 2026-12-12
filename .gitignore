@@ -7,3 +7,4 @@ data/raw/
 *.xlsx
 *.csv
 .DS_Store
+supabase/seed.sql

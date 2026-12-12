@@ -31,12 +31,18 @@
     <!-- اللوحة -->
     <div id="panel" hidden>
       <div class="tags" style="margin-bottom:18px">
-        <button class="chip active" data-tab="pending">بانتظار المراجعة <span id="nPending"></span></button>
+        <button class="chip active" data-tab="pending">تقييمات جديدة <span id="nPending"></span></button>
+        <button class="chip" data-tab="comments">تعليقات للمراجعة <span id="nComments"></span></button>
         <button class="chip" data-tab="reports">البلاغات <span id="nReports"></span></button>
         <button class="chip" data-tab="manage">الدكاترة والمقررات</button>
       </div>
 
       <section id="tab-pending" class="list"></section>
+      <section id="tab-comments" hidden>
+        <p class="hint">تقييمات معتمدة بس تعليقها مخفي لين توافقين. اللي عليها ⚠️ الفلتر شك فيها.
+          أخفي أي تعليق فيه إساءة أو معلومات تكشف صاحبه (ظروف شخصية، أسماء طلاب، مواقف محددة).</p>
+        <div id="commentsList" class="list"></div>
+      </section>
       <section id="tab-reports" class="list" hidden></section>
 
       <section id="tab-manage" hidden>
@@ -65,13 +71,14 @@
       return `<div class="card review" id="rv${r.id}">
         <div class="row">
           <span><strong>${esc(profMap[r.professor_id] || '؟')}</strong> <span class="tag" dir="ltr">${esc(r.course_code)}</span>
-            ${r.mode ? `<span class="tag">${esc(r.mode)}</span>` : ''}</span>
-          <span>${stars(r.overall)}</span>
+            ${r.mode ? `<span class="tag">${esc(r.mode)}</span>` : ''}
+            ${r.flagged ? '<span class="tag low">⚠️ الفلتر شك فيه</span>' : ''}</span>
+          <span class="pct ${r.overall ? 'good' : 'low'}">${r.overall ? 'إيجابية' : 'سلبية'}</span>
         </div>
-        <div class="mini">${CRITERIA.map(([k, l]) => r[k] ? `<span>${l}: ${r[k]}/5</span>` : '').join('')}
-          <span>${new Date(r.created_at).toLocaleString('ar-SA-u-ca-gregory')}</span></div>
+        <div class="mini">${QUESTIONS.slice(1).map(q => r[q.key] !== null ? `<span>${q.label}: ${answerLabel(q.key, r[q.key])}</span>` : '').join('')}
+          <span>${new Date(r.created_at).toLocaleDateString('ar-SA-u-ca-gregory')}</span></div>
         ${r.comment ? `<p>${esc(r.comment)}</p>` : '<p class="hint">بدون تعليق</p>'}
-        <div style="display:flex;gap:8px;margin-top:10px">${actions}</div>
+        <div style="display:flex;gap:8px;margin-top:10px;flex-wrap:wrap">${actions}</div>
       </div>`;
     }
 
@@ -81,9 +88,46 @@
       if (error) return showError(el, error.message);
       document.getElementById('nPending').textContent = data.length ? `(${data.length})` : '';
       el.innerHTML = data.length ? data.map(r => reviewCard(r, `
-        <button class="btn ok small" onclick="setStatus(${r.id}, 'approved')">اعتماد</button>
-        <button class="btn bad small" onclick="setStatus(${r.id}, 'rejected')">رفض</button>`)).join('')
-        : '<div class="empty">ما فيه تقييمات تنتظر المراجعة 🎉</div>';
+        <button class="btn ok small" onclick="approve(${r.id}, true)">اعتماد مع التعليق</button>
+        ${r.comment ? `<button class="btn ghost small" onclick="approve(${r.id}, false)">اعتماد بدون التعليق</button>` : ''}
+        <button class="btn bad small" onclick="reject(${r.id})">رفض</button>`)).join('')
+        : '<div class="empty">ما فيه تقييمات جديدة 🎉</div>';
+    }
+
+    async function loadComments() {
+      const el = document.getElementById('commentsList');
+      const { data, error, count } = await db.from('reviews').select('*', { count: 'exact' })
+        .eq('status', 'approved').eq('comment_status', 'pending').not('comment', 'is', null)
+        .order('flagged', { ascending: false }).order('id').limit(20);
+      if (error) return showError(el, error.message);
+      document.getElementById('nComments').textContent = count ? `(${count})` : '';
+      el.innerHTML = data.length ? data.map(r => reviewCard(r, `
+        <button class="btn ok small" onclick="setComment(${r.id}, 'approved')">إظهار التعليق</button>
+        <button class="btn bad small" onclick="setComment(${r.id}, 'hidden')">إخفاء التعليق</button>`)).join('')
+        : '<div class="empty">خلصت كل التعليقات 🎉</div>';
+    }
+
+    async function approve(id, withComment) {
+      const { error } = await db.from('reviews')
+        .update({ status: 'approved', comment_status: withComment ? 'approved' : 'hidden' }).eq('id', id);
+      if (error) return flash(error.message, false);
+      loadPending();
+    }
+    async function reject(id) {
+      const { error } = await db.from('reviews').update({ status: 'rejected' }).eq('id', id);
+      if (error) return flash(error.message, false);
+      loadPending();
+    }
+    async function setComment(id, comment_status) {
+      const { error } = await db.from('reviews').update({ comment_status }).eq('id', id);
+      if (error) return flash(error.message, false);
+      document.getElementById('rv' + id)?.remove();
+      if (!document.querySelector('#commentsList .review')) loadComments();
+      else {
+        const n = document.getElementById('nComments');
+        const c = Number((n.textContent.match(/\d+/) || [1])[0]) - 1;
+        n.textContent = c > 0 ? `(${c})` : '';
+      }
     }
 
     async function loadReports() {
@@ -99,17 +143,11 @@
         : '<div class="empty">ما فيه بلاغات</div>';
     }
 
-    async function setStatus(id, status) {
-      const { error } = await db.from('reviews').update({ status }).eq('id', id);
-      if (error) return flash(error.message, false);
-      document.getElementById('rv' + id)?.remove();
-      loadPending();
-    }
     async function deleteReview(id) {
       if (!confirm('متأكدة تبين تحذفين التقييم نهائيًا؟')) return;
       const { error } = await db.from('reviews').delete().eq('id', id);
       if (error) return flash(error.message, false);
-      flash('انحذف التقييم.'); loadReports();
+      flash('انحذف التقييم.'); loadReports(); loadComments();
     }
     async function dismiss(id) {
       const { error } = await db.from('reports').delete().eq('id', id);
@@ -151,7 +189,7 @@
 
     document.querySelectorAll('[data-tab]').forEach(b => b.onclick = () => {
       document.querySelectorAll('[data-tab]').forEach(x => x.classList.toggle('active', x === b));
-      ['pending', 'reports', 'manage'].forEach(t => document.getElementById('tab-' + t).hidden = t !== b.dataset.tab);
+      ['pending', 'comments', 'reports', 'manage'].forEach(t => document.getElementById('tab-' + t).hidden = t !== b.dataset.tab);
     });
 
     async function start() {
@@ -163,7 +201,7 @@
       document.getElementById('login').hidden = true;
       document.getElementById('panel').hidden = false;
       await loadProfs();
-      loadPending(); loadReports();
+      loadPending(); loadComments(); loadReports();
     }
 
     document.getElementById('login').addEventListener('submit', async (e) => {

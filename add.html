@@ -76,7 +76,6 @@
   <script src="/js/config.js"></script>
   <script src="/js/common.js"></script>
   <script>
-    const RATES = [['overall', 'التجربة العامة مع الدكتور/ة', true], ...CRITERIA.map(([k, l]) => [k, l, false])];
     const form = document.getElementById('form');
     const courseSel = document.getElementById('course');
     const profSel = document.getElementById('prof');
@@ -84,14 +83,12 @@
     let links = [];
     let turnstileToken = '';
 
-    // نجوم التقييم
-    document.getElementById('rates').innerHTML = RATES.map(([k, label, req]) => `
+    // الأسئلة (نفس أسئلة الفورم)
+    document.getElementById('rates').innerHTML = QUESTIONS.map(q => `
       <div class="field">
-        <span class="title">${label}${req ? ' <span style="color:var(--bad)">*</span>' : ' <span class="hint">(اختياري)</span>'}</span>
-        <div class="rate">
-          ${[5, 4, 3, 2, 1].map(n => `
-            <input type="radio" id="${k}${n}" name="${k}" value="${n}">
-            <label for="${k}${n}" title="${n}">★</label>`).join('')}
+        <span class="title">${q.label}${q.required ? ' <span style="color:var(--bad)">*</span>' : ''}</span>
+        <div class="radio-row">
+          ${q.options.map(([v, label]) => `<label><input type="radio" name="${q.key}" value="${v}">${label}</label>`).join('')}
         </div>
       </div>`).join('');
 
@@ -131,10 +128,10 @@
         comment: comment.value.trim(),
         turnstile_token: turnstileToken,
       };
-      RATES.forEach(([k]) => data[k] = val(k) ? Number(val(k)) : null);
+      QUESTIONS.forEach(q => { const v = val(q.key); data[q.key] = v === null ? null : Number(v); });
 
       if (!data.course_code || !data.professor_id) return showError(msg, 'اختر المقرر والدكتور.');
-      if (!data.overall) return showError(msg, 'حط التقييم العام على الأقل.');
+      if (data.overall === null) return showError(msg, 'جاوب على سؤال التجربة بشكل عام على الأقل.');
       if (!document.getElementById('agree').checked) return showError(msg, 'لازم توافق على الشروط.');
       if (siteKey && !turnstileToken) return showError(msg, 'كمّل التحقق قبل الإرسال.');
 

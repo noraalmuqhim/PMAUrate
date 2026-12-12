@@ -76,21 +76,23 @@ a.card:hover { text-decoration: none; border-color: var(--primary); transform: t
 }
 .list .card + .card { margin-top: 10px; }
 
-/* النجوم */
-.stars { display: inline-flex; direction: ltr; gap: 1px; }
-.star {
-  font-size: 1.05rem; line-height: 1;
-  background: linear-gradient(90deg, var(--accent) var(--fill), #d9d5cb var(--fill));
-  -webkit-background-clip: text; background-clip: text; color: transparent;
+/* النسب */
+.pct {
+  display: inline-block; padding: 3px 12px; border-radius: 99px;
+  font-weight: 700; font-size: .92rem; white-space: nowrap;
 }
-.score { font-weight: 700; font-size: 1.1rem; }
+.pct.good, .tag.good { background: #e3f3ea; color: var(--ok); }
+.pct.mid,  .tag.mid  { background: #fff3d6; color: #8a6100; }
+.pct.low,  .tag.low  { background: #fbe9e7; color: var(--bad); }
 .big-score { font-size: 2.6rem; font-weight: 700; line-height: 1; }
+.big-score.good { color: var(--ok); } .big-score.mid { color: #b07c00; } .big-score.low { color: var(--bad); }
 
 /* أشرطة المعايير */
 .bars { display: grid; gap: 10px; }
 .bar-label { display: flex; justify-content: space-between; font-size: .92rem; }
 .bar { height: 8px; background: #ece9e1; border-radius: 99px; overflow: hidden; }
 .bar > i { display: block; height: 100%; background: var(--primary); border-radius: 99px; }
+.bar.good > i { background: var(--ok); } .bar.mid > i { background: var(--accent); } .bar.low > i { background: var(--bad); }
 
 /* التاقات */
 .tag {
@@ -106,7 +108,7 @@ a.card:hover { text-decoration: none; border-color: var(--primary); transform: t
 
 /* التقييم */
 .review .meta { color: var(--muted); font-size: .85rem; }
-.review .mini { display: flex; flex-wrap: wrap; gap: 6px 14px; font-size: .85rem; color: var(--muted); margin: 6px 0; }
+.review .mini, .mini { display: flex; flex-wrap: wrap; gap: 6px 14px; font-size: .85rem; color: var(--muted); margin: 6px 0; }
 .review p { margin: 8px 0 0; white-space: pre-wrap; }
 .link-btn {
   background: none; border: none; padding: 0; font: inherit; font-size: .82rem;
@@ -125,17 +127,11 @@ select:focus, textarea:focus, input:focus { outline: none; border-color: var(--p
 textarea { min-height: 110px; resize: vertical; }
 .hint { color: var(--muted); font-size: .85rem; }
 
-.rate { display: inline-flex; flex-direction: row-reverse; gap: 2px; }
-.rate input { position: absolute; opacity: 0; pointer-events: none; }
-.rate label { font-size: 1.8rem; color: #d9d5cb; cursor: pointer; line-height: 1; }
-.rate input:checked ~ label,
-.rate label:hover, .rate label:hover ~ label { color: var(--accent); }
-.rate input:focus-visible + label { outline: 2px solid var(--primary); border-radius: 4px; }
-
 .radio-row { display: flex; gap: 10px; flex-wrap: wrap; }
 .radio-row label {
   border: 1.5px solid var(--line); border-radius: 10px; padding: 6px 16px; cursor: pointer; background: #fff;
 }
+.radio-row label:has(input:checked) { border-color: var(--primary); background: var(--primary-soft); color: var(--primary); }
 .radio-row input { margin-inline-end: 6px; }
 
 .btn {

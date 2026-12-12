@@ -13,27 +13,55 @@
 
   window.param = (name) => new URLSearchParams(location.search).get(name);
 
-  window.stars = function (value) {
-    const v = Number(value) || 0;
-    let out = '';
-    for (let i = 1; i <= 5; i++) {
-      const fill = Math.max(0, Math.min(1, v - (i - 1)));
-      out += `<span class="star" style="--fill:${Math.round(fill * 100)}%">★</span>`;
-    }
-    return `<span class="stars" aria-label="${v} من 5">${out}</span>`;
+  // نفس أسئلة الفورم
+  window.QUESTIONS = [
+    { key: 'overall', label: 'تجربتك مع الدكتور/ة بشكل عام', required: true,
+      options: [[1, 'إيجابية'], [0, 'سلبية']] },
+    { key: 'clarity', label: 'طريقة الشرح كانت واضحة ومفهومة',
+      options: [[1, 'اتفق'], [0, 'لا اتفق']] },
+    { key: 'responsiveness', label: 'سرعة الرد والتجاوب على الإيميل',
+      options: [[2, 'دائمًا'], [1, 'أحيانًا'], [0, 'لم يتم الرد أبدًا']] },
+    { key: 'grading_time', label: 'موعد رصد الدرجات كان في وقت مناسب',
+      options: [[2, 'نعم'], [1, 'أحيانًا'], [0, 'كان متأخر جدًا']] },
+    { key: 'fairness', label: 'تصحيح الدرجات كان عادل',
+      options: [[1, 'اتفق'], [0, 'لا اتفق']] },
+  ];
+
+  // المعايير اللي تنعرض كنسب
+  window.CRITERIA = [
+    ['clarity', 'وضوح الشرح', 1],
+    ['responsiveness', 'التجاوب على الإيميل', 2],
+    ['grading_time', 'رصد الدرجات بوقته', 2],
+    ['fairness', 'عدالة التصحيح', 1],
+  ];
+
+  window.answerLabel = function (key, value) {
+    const q = QUESTIONS.find(x => x.key === key);
+    const o = q && q.options.find(x => x[0] === value);
+    return o ? o[1] : null;
   };
 
-  window.fmt = (n) => (n === null || n === undefined ? '—' : Number(n).toFixed(1));
+  // نسبة من قائمة تقييمات (0..100)
+  window.pctOf = function (list, key, max = 1) {
+    const v = list.map(r => r[key]).filter(x => x !== null && x !== undefined);
+    return v.length ? Math.round(100 * v.reduce((a, b) => a + b, 0) / (v.length * max)) : null;
+  };
 
-  window.monthLabel = (iso) =>
-    new Date(iso).toLocaleDateString('ar-SA-u-ca-gregory', { year: 'numeric', month: 'long' });
+  window.level = (p) => (p === null || p === undefined ? '' : p >= 70 ? 'good' : p >= 40 ? 'mid' : 'low');
 
-  window.CRITERIA = [
-    ['clarity', 'وضوح الشرح'],
-    ['responsiveness', 'التجاوب على الإيميل'],
-    ['grading_time', 'رصد الدرجات بوقت مناسب'],
-    ['fairness', 'عدالة التصحيح'],
-  ];
+  window.pctBadge = function (p, suffix = 'إيجابية') {
+    if (p === null || p === undefined) return '<span class="sub">لا توجد تقييمات بعد</span>';
+    return `<span class="pct ${level(p)}">${p}٪ ${suffix}</span>`;
+  };
+
+  window.bar = function (label, p) {
+    if (p === null || p === undefined) return '';
+    return `<div><div class="bar-label"><span>${label}</span><span>${p}٪</span></div>
+      <div class="bar ${level(p)}"><i style="width:${p}%"></i></div></div>`;
+  };
+
+  window.monthLabel = (d) =>
+    new Date(d).toLocaleDateString('ar-SA-u-ca-gregory', { year: 'numeric', month: 'long' });
 
   window.showError = function (el, msg) {
     el.innerHTML = `<div class="notice error">${esc(msg)}</div>`;

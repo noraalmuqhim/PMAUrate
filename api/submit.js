@@ -13,10 +13,11 @@ const { checkText } = require('../lib/filter');
 const MAX_PER_HOUR = 5;
 const MODES = ['حضوري', 'أونلاين'];
 
-function score(v, required) {
+// يرجع الرقم إذا من الخيارات المسموحة، null إذا فاضي، undefined إذا غلط
+function choice(v, allowed, required) {
   if (v === null || v === undefined || v === '') return required ? undefined : null;
   const n = Number(v);
-  return Number.isInteger(n) && n >= 1 && n <= 5 ? n : undefined;
+  return allowed.includes(n) ? n : undefined;
 }
 
 async function sb(path, options = {}) {
@@ -62,13 +63,14 @@ module.exports = async (req, res) => {
   const review = {
     professor_id: professorId,
     course_code: courseCode,
-    clarity: score(body.clarity),
-    responsiveness: score(body.responsiveness),
-    grading_time: score(body.grading_time),
-    fairness: score(body.fairness),
-    overall: score(body.overall, true),
+    clarity: choice(body.clarity, [0, 1]),
+    responsiveness: choice(body.responsiveness, [0, 1, 2]),
+    grading_time: choice(body.grading_time, [0, 1, 2]),
+    fairness: choice(body.fairness, [0, 1]),
+    overall: choice(body.overall, [0, 1], true),
     mode: MODES.includes(body.mode) ? body.mode : null,
     comment: String(body.comment || '').trim().slice(0, 600) || null,
+    comment_status: 'pending',
     status: 'pending',
     source: 'site',
   };
@@ -77,7 +79,7 @@ module.exports = async (req, res) => {
     return res.status(400).json({ error: 'اختر المقرر والدكتور.' });
   }
   if (Object.values(review).some((v) => v === undefined)) {
-    return res.status(400).json({ error: 'التقييم العام مطلوب، والتقييمات لازم تكون من ١ إلى ٥.' });
+    return res.status(400).json({ error: 'جاوب على سؤال التجربة بشكل عام على الأقل.' });
   }
   const textError = checkText(review.comment);
   if (textError) return res.status(400).json({ error: textError });

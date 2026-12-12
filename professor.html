@@ -43,11 +43,6 @@
     let course = (param('course') || '').toUpperCase() || null;
     let reviews = [], courses = [];
 
-    function avg(list, key) {
-      const v = list.map(r => r[key]).filter(x => x);
-      return v.length ? v.reduce((a, b) => a + b, 0) / v.length : null;
-    }
-
     function render() {
       document.getElementById('chips').innerHTML =
         `<button class="chip ${!course ? 'active' : ''}" data-c="">كل المقررات</button>` +
@@ -56,35 +51,36 @@
       document.getElementById('addBtn').href = `/add?prof=${id}` + (course ? `&course=${encodeURIComponent(course)}` : '');
 
       const list = course ? reviews.filter(r => r.course_code === course) : reviews;
-      const overall = avg(list, 'overall');
+      const pos = pctOf(list, 'overall');
       const modes = ['حضوري', 'أونلاين'].map(m => [m, list.filter(r => r.mode === m).length]).filter(x => x[1]);
 
       document.getElementById('summary').innerHTML = list.length ? `
         <div class="row stack" style="align-items:flex-start;gap:24px">
-          <div style="text-align:center;min-width:130px">
-            <div class="big-score">${fmt(overall)}</div>
-            <div>${stars(overall)}</div>
-            <div class="sub">${list.length} تقييم</div>
+          <div style="text-align:center;min-width:140px">
+            <div class="big-score ${level(pos)}">${pos}٪</div>
+            <div>تجارب إيجابية</div>
+            <div class="sub">من ${list.length} تقييم</div>
           </div>
           <div class="bars" style="flex:1;width:100%">
-            ${CRITERIA.map(([k, label]) => {
-              const a = avg(list, k);
-              return a ? `<div><div class="bar-label"><span>${label}</span><span>${fmt(a)}</span></div>
-                <div class="bar"><i style="width:${a / 5 * 100}%"></i></div></div>` : '';
-            }).join('')}
+            ${CRITERIA.map(([k, label, max]) => bar(label, pctOf(list, k, max))).join('')}
             ${modes.length ? `<div class="sub">${modes.map(([m, n]) => `${m}: ${n}`).join(' · ')}</div>` : ''}
           </div>
-        </div>` : '<div class="empty">لا توجد تقييمات بعد. كن أول من يقيّم!</div>';
+        </div>
+        ${list.length < 3 ? '<div class="notice warn" style="margin:14px 0 0">عدد التقييمات قليل، خذ النتيجة بحذر.</div>' : ''}`
+        : '<div class="empty">لا توجد تقييمات بعد. كن أول من يقيّم!</div>';
 
       document.getElementById('reviews').innerHTML = list.map(r => `
         <div class="card review">
           <div class="row">
-            <span>${stars(r.overall)} <span class="tag" dir="ltr">${esc(r.course_code)}</span>
-              ${r.mode ? `<span class="tag">${esc(r.mode)}</span>` : ''}</span>
-            <span class="meta">${monthLabel(r.created_at)}</span>
+            <span>
+              <span class="pct ${r.overall ? 'good' : 'low'}">تجربة ${r.overall ? 'إيجابية' : 'سلبية'}</span>
+              <span class="tag" dir="ltr">${esc(r.course_code)}</span>
+              ${r.mode ? `<span class="tag">${esc(r.mode)}</span>` : ''}
+            </span>
+            <span class="meta">${monthLabel(r.month)}</span>
           </div>
           <div class="mini">
-            ${CRITERIA.map(([k, label]) => r[k] ? `<span>${label}: ${r[k]}/5</span>` : '').join('')}
+            ${QUESTIONS.slice(1).map(q => r[q.key] !== null ? `<span>${q.label}: <strong>${answerLabel(q.key, r[q.key])}</strong></span>` : '').join('')}
           </div>
           ${r.comment ? `<p>${esc(r.comment)}</p>` : ''}
           <div style="text-align:left;margin-top:6px">
@@ -105,9 +101,9 @@
       if (!db) return;
       const [p, r] = await Promise.all([
         db.from('professors').select('id,name').eq('id', id).maybeSingle(),
-        db.from('reviews')
-          .select('id,course_code,clarity,responsiveness,grading_time,fairness,overall,mode,comment,created_at')
-          .eq('professor_id', id).eq('status', 'approved').order('created_at', { ascending: false }),
+        db.from('public_reviews')
+          .select('id,course_code,clarity,responsiveness,grading_time,fairness,overall,mode,comment,month')
+          .eq('professor_id', id).order('month', { ascending: false }).order('id', { ascending: false }),
       ]);
       if (p.error || r.error || !p.data) return showError(document.getElementById('msg'), 'الدكتور غير موجود.');
       document.title = `${p.data.name} — PMAUrate`;

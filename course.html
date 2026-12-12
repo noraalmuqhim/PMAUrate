@@ -26,7 +26,7 @@
     </div>
 
     <h2 class="section">الدكاترة اللي يدرّسون المقرر</h2>
-    <p class="hint">مرتبين من الأعلى تقييمًا</p>
+    <p class="hint">مرتبين حسب نسبة التجارب الإيجابية وعدد التقييمات</p>
     <div id="list" class="list"><div class="empty">جاري التحميل…</div></div>
   </main>
 
@@ -56,10 +56,16 @@
       document.getElementById('title').innerHTML = `<span dir="ltr">${esc(code)}</span>`;
       document.getElementById('subtitle').textContent = c.data.name || '';
 
+      // ترتيب يراعي عدد التقييمات: ١٠٠٪ من تقييم واحد ما يتقدم على ٩٠٪ من ٢٠ تقييم
+      const rank = (st) => {
+        if (!st) return -1;
+        const pos = st.pct_positive * st.review_count / 100;
+        return (pos + 1) / (st.review_count + 2);
+      };
       const rows = l.data.map(x => ({
         prof: x.professors,
         stat: s.data.find(st => st.professor_id === x.professor_id),
-      })).sort((a, b) => (b.stat?.avg_overall || 0) - (a.stat?.avg_overall || 0));
+      })).sort((a, b) => rank(b.stat) - rank(a.stat));
 
       if (!rows.length) { list.innerHTML = '<div class="empty">ما فيه دكاترة مضافين لهذا المقرر بعد.</div>'; return; }
 
@@ -67,14 +73,15 @@
         <a class="card" href="/professor?id=${prof.id}&course=${encodeURIComponent(code)}">
           <div class="row">
             <strong>${esc(prof.name)}</strong>
-            ${stat ? `<span>${stars(stat.avg_overall)} <span class="score">${fmt(stat.avg_overall)}</span></span>` : ''}
+            ${pctBadge(stat ? stat.pct_positive : null)}
           </div>
           ${stat ? `
             <div class="tags" style="margin-top:8px">
-              ${CRITERIA.map(([k, label]) => stat['avg_' + k] ? `<span class="tag">${label}: ${fmt(stat['avg_' + k])}</span>` : '').join('')}
+              ${CRITERIA.map(([k, label]) => stat['pct_' + k] !== null
+                ? `<span class="tag ${level(stat['pct_' + k])}">${label} ${stat['pct_' + k]}٪</span>` : '').join('')}
             </div>
-            <div class="sub" style="margin-top:6px">${stat.review_count} تقييم</div>`
-          : '<div class="sub">لا توجد تقييمات بعد</div>'}
+            <div class="sub" style="margin-top:6px">${stat.review_count} تقييم${stat.review_count < 3 ? ' · عدد قليل، خذها بحذر' : ''}</div>`
+          : ''}
         </a>`).join('');
     })();
   </script>
