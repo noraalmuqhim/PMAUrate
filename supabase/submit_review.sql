@@ -3,7 +3,7 @@
 -- الدالة تتحقق من المدخلات، وتفلتر التعليق، وتحد عدد التقييمات، وتحفظه pending
 -- =====================================================================
 
--- الكلمات الممنوعة (تقدرين تضيفين عليها من Table Editor)
+-- الكلمات الممنوعة
 create table if not exists bad_words (word text primary key);
 alter table bad_words enable row level security;
 revoke all on bad_words from anon, authenticated;

@@ -200,7 +200,7 @@
       if (!session) { document.getElementById('login').hidden = false; return; }
       const { data: admin } = await db.from('admins').select('user_id').eq('user_id', session.user.id).maybeSingle();
       document.getElementById('logout').hidden = false;
-      if (!admin) return flash('هذا الحساب مو أدمن. أضيفيه لجدول admins (الطريقة في README).', false);
+      if (!admin) return flash('هذا الحساب ما عنده صلاحية الأدمن.', false);
       document.getElementById('login').hidden = true;
       document.getElementById('panel').hidden = false;
       await loadProfs();
