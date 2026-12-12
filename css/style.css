@@ -54,7 +54,7 @@ header.site .wrap {
 .logo:hover { text-decoration: none; }
 .logo::before {
   content: ""; width: 34px; height: 34px; border-radius: 10px;
-  background: url("../favicon.svg?v=9") center / cover no-repeat;
+  background: url("../favicon.svg?v=10") center / cover no-repeat;
 }
 .logo bdi span { color: var(--accent); }
 header.site nav { display: flex; gap: 6px; }
