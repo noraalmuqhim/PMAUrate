@@ -176,7 +176,9 @@
       }
       const { data: course } = await db.from('courses').select('code,name').eq('code', code).maybeSingle();
       if (!course) {
-        const r = await db.from('courses').insert({ code, name: cname || null });
+        const prefix = code.match(/^[A-Z]+/)[0];
+        const majors = ['IT', 'CS', 'DS'].includes(prefix) ? [prefix] : [];
+        const r = await db.from('courses').insert({ code, name: cname || null, majors });
         if (r.error) return flash(r.error.message, false);
       } else if (cname && !course.name) {
         await db.from('courses').update({ name: cname }).eq('code', code);

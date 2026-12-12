@@ -35,36 +35,33 @@ PREFIX_MAP = {
 }
 
 
-# أسماء المقررات (من اللي كتبه الطلاب نفسهم، وتقدرين تعدلينها)
-COURSE_NAMES = {
-    "CS240": "Data Structures", "CS241": "Computer Architecture and Organization",
-    "CS242": "Theory of Computing", "CS243": "Discrete Mathematics", "CS351": "Operating Systems",
-    "CS360": "Computer Networks", "CS361": "Web Programming", "CS362": "Artificial Intelligence",
-    "CS471": "Computer Security", "CS475": "Mobile Computing", "CS476": "Parallel and Distributed Computing",
-    "CS477": "Compiler Design", "CS478": "Computer Graphics", "CS480": "Project Management", "CS481": "Ethics",
-    "DS231": "Introduction to Data Science", "DS240": "Data Structures",
-    "DS242": "Advanced Data Science Programming", "DS243": "Computer Architecture and Organization",
-    "DS351": "Operating Systems", "DS353": "Project Management", "DS362": "Web Programming",
-    "DS363": "Artificial Intelligence", "IT244": "Database", "IT245": "Data Structures",
-    "IT351": "Computer Networks", "IT352": "Human-Computer Interaction", "IT353": "Systems Analysis and Design",
-    "IT361": "Web Technologies", "IT362": "IT Project Management", "IT363": "Network Management",
-    "IT364": "IT Entrepreneurship and Innovation", "IT365": "Enterprise Systems",
-    "IT476": "IT Security and Policies", "IT487": "Mobile Application Development", "IT488": "Cyber Forensics",
-    "MATH251": "Linear Algebra", "SCI101": "General Physics 1", "SCI201": "Physics 2",
-    "ISLM103": "Islamic Economic System",
-}
+# خطط التخصصات (scripts/plans/*.json): أسماء المقررات الرسمية والتخصصات
+PLANS_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "plans")
+COURSE_NAMES, COURSE_MAJORS = {}, defaultdict(set)
+for _f in sorted(os.listdir(PLANS_DIR)):
+    if _f.endswith(".json"):
+        import json
+        _plan = json.load(open(os.path.join(PLANS_DIR, _f), encoding="utf-8"))
+        for _code, _name in _plan["courses"].items():
+            COURSE_NAMES.setdefault(_code, _name)
+            COURSE_MAJORS[_code].add(_plan["major"])
+VALID = set(COURSE_NAMES)
 
-# إذا الطالب كتب اسم المادة بدل رمزها: المقررات المحتملة
+# إذا الطالب كتب اسم المادة بدل رمزها: المقررات المحتملة (من الخطط)
 KEYWORDS = [
-    (r"network\s*man", ["IT363"]), (r"network\s*sec", ["IT476", "CS471"]),
-    (r"data\s*struct", ["IT245", "CS240", "DS240"]), (r"operating|اوبريتنق", ["IT233", "CS351", "DS351"]),
-    (r"data\s*base|داتابيس", ["IT244"]), (r"network", ["IT351", "CS360"]),
+    (r"network\s*man", ["IT363"]), (r"network\s*sec", ["IT478"]), (r"security\s*(&|and)\s*polic", ["IT476"]),
+    (r"data\s*struct", ["IT245", "CS240", "DS240"]),
+    (r"operating|اوبريتنق", ["IT241", "CS351", "DS351"]),
+    (r"data\s*base|داتابيس", ["IT244", "CS350", "DS350"]), (r"curation|كيوريشن", ["DS364"]),
+    (r"network", ["IT351", "CS360", "DS360"]),
     (r"project\s*man|بروجكت\s*مانجمنت", ["IT362", "CS480", "DS353"]),
-    (r"system\s*analysis", ["IT353"]), (r"human|\bhci\b", ["IT352"]),
-    (r"\bweb\b", ["IT361", "CS361", "DS362"]), (r"\bai\b|artificial", ["CS362", "CS353", "DS363"]),
-    (r"architecture|organi[sz]ation", ["CS241", "DS243", "IT233"]), (r"theory of comp", ["CS242"]),
-    (r"compiler", ["CS477"]), (r"linear\s*algebra", ["MATH251"]),
-    (r"physics\s*2|sci\s*2\b", ["SCI201"]), (r"physics\s*1|sci\s*1\b", ["SCI101"]),
+    (r"system\s*analysis", ["IT353", "CS352", "DS361"]), (r"human|\bhci\b", ["IT352", "CS470"]),
+    (r"\bweb\b", ["IT361", "CS361", "DS362"]), (r"\bai\b|artificial", ["CS362", "DS363"]),
+    (r"architecture|organi[sz]ation", ["IT233", "CS241", "DS243"]), (r"theory of comp", ["CS242"]),
+    (r"digital\s*logic|\bdld\b", ["CS231"]), (r"\boop\b|object\s*orient|جافا|java", ["IT232", "CS230", "DS230"]),
+    (r"compiler", ["CS477"]), (r"linear\s*algebra", ["MATH251", "MATH151"]),
+    (r"technical\s*writ", ["ENG103"]),
+    (r"physics\s*2|sci\s*2\b|فيزياء\s*(2|٢)", ["SCI201"]), (r"physics\s*1|sci\s*1\b|فيزياء\s*(1|١)", ["SCI101"]),
 ]
 
 
@@ -98,7 +95,7 @@ def find_codes(raw):
         codes.append("SCI101")
     seen = []
     for c in codes:
-        if c not in seen:
+        if c in VALID and c not in seen:  # نتجاهل الرموز اللي مو موجودة في الخطط
             seen.append(c)
     return seen
 
@@ -357,8 +354,10 @@ def main(xlsx, out_dir):
         "",
     ]
     for c in all_courses:
-        nm = COURSE_NAMES.get(c)
-        lines.append(f"insert into courses (code, name) values ({sql(c)}, {sql(nm)}) on conflict (code) do nothing;")
+        majors = "array[" + ", ".join(sql(m) for m in sorted(COURSE_MAJORS[c])) + "]::text[]"
+        lines.append(
+            f"insert into courses (code, name, majors) values ({sql(c)}, {sql(COURSE_NAMES.get(c))}, {majors}) "
+            "on conflict (code) do update set name = excluded.name, majors = excluded.majors;")
     lines.append("")
     for k in used_profs:
         lines.append(f"insert into professors (name) values ({sql(display[k])}) on conflict (name) do nothing;")

@@ -21,7 +21,7 @@
     <section class="hero">
       <h1>اختر دكتورك بثقة</h1>
       <p>تجارب حقيقية من الطلاب والطالبات في مقررات التخصص</p>
-      <input id="q" class="search" type="search" placeholder="ابحث برمز المقرر أو اسم الدكتور… مثال: CS231" autocomplete="off">
+      <input id="q" class="search" type="search" placeholder="ابحث بالمقرر أو اسم الدكتور" autocomplete="off">
     </section>
 
     <div id="profSection" hidden>
@@ -30,7 +30,8 @@
     </div>
 
     <h2 class="section" id="coursesTitle">المقررات</h2>
-    <div id="courses" class="grid"><div class="empty">جاري التحميل…</div></div>
+    <div class="tags" id="majors" style="margin-bottom:14px"></div>
+    <div id="courses"><div class="empty">جاري التحميل…</div></div>
   </main>
 
   <footer class="site">
@@ -42,6 +43,29 @@
   <script src="/js/common.js"></script>
   <script>
     let courses = [], profs = [], links = [], stats = [];
+    const MAJORS = [['', 'الكل'], ['IT', 'تقنية المعلومات'], ['CS', 'علوم الحاسب'], ['DS', 'علوم البيانات']];
+    const YEARS = { 0: 'التحضيري', 1: 'السنة الأولى', 2: 'السنة الثانية', 3: 'السنة الثالثة', 4: 'السنة الرابعة' };
+    let major = '';
+    try { major = localStorage.getItem('pmau_major') || ''; } catch {}
+
+    function renderMajors() {
+      document.getElementById('majors').innerHTML = MAJORS.map(([k, l]) =>
+        `<button class="chip ${major === k ? 'active' : ''}" data-m="${k}">${l}</button>`).join('');
+      document.querySelectorAll('[data-m]').forEach(b => b.onclick = () => {
+        major = b.dataset.m;
+        try { localStorage.setItem('pmau_major', major); } catch {}
+        renderMajors(); render();
+      });
+    }
+
+    function courseCard(c) {
+      const n = links.filter(l => l.course_code === c.code).length;
+      return `<a class="card" href="/course?code=${encodeURIComponent(c.code)}">
+        <div class="code">${esc(c.code)}</div>
+        <div>${esc(c.name || '')}</div>
+        <div class="sub">${n} ${n === 1 ? 'دكتور' : 'دكاترة'}</div>
+      </a>`;
+    }
 
     function norm(s) { return String(s || '').toLowerCase().replace(/\s+/g, ''); }
     function normName(s) {
@@ -51,20 +75,23 @@
     function render() {
       const q = norm(document.getElementById('q').value);
 
-      // المقررات
-      const courseList = courses.filter(c => !q || norm(c.code).includes(q) || norm(c.name).includes(q));
+      // المقررات: حسب التخصص، ومقسمة حسب السنة
+      const courseList = courses
+        .filter(c => !major || (c.majors || []).includes(major))
+        .filter(c => !q || norm(c.code).includes(q) || norm(c.name).includes(q));
       const coursesEl = document.getElementById('courses');
-      coursesEl.innerHTML = courseList.length ? courseList.map(c => {
-        const n = links.filter(l => l.course_code === c.code).length;
-        return `<a class="card" href="/course?code=${encodeURIComponent(c.code)}">
-          <div class="code">${esc(c.code)}</div>
-          <div>${esc(c.name || '')}</div>
-          <div class="sub">${n} ${n === 1 ? 'دكتور' : 'دكاترة'}</div>
-        </a>`;
-      }).join('') : '<div class="empty">ما فيه مقررات مطابقة</div>';
+      const isMajor = c => /^(IT|CS|DS)/.test(c.code);
+      const year = c => Number((c.code.match(/\d/) || [0])[0]);
+      const groups = {};
+      courseList.forEach(c => (groups[isMajor(c) ? year(c) : 'g'] ||= []).push(c));
+      const order = [...Object.keys(groups).filter(k => k !== 'g').sort(), ...(groups.g ? ['g'] : [])];
+      coursesEl.innerHTML = courseList.length ? order.map(k => `
+        <h3 class="sub" style="margin:18px 0 8px">${k === 'g' ? 'مواد عامة' : YEARS[k] || ''}</h3>
+        <div class="grid">${groups[k].map(courseCard).join('')}</div>`).join('')
+        : '<div class="empty">ما فيه مقررات مطابقة</div>';
 
       const hideCourses = q && !courseList.length && profs.some(p => normName(p.name).includes(normName(q)));
-      coursesEl.hidden = document.getElementById('coursesTitle').hidden = hideCourses;
+      coursesEl.hidden = document.getElementById('coursesTitle').hidden = document.getElementById('majors').hidden = hideCourses;
 
       // الدكاترة (تظهر بس وقت البحث)
       const section = document.getElementById('profSection');
@@ -86,7 +113,7 @@
     async function load() {
       if (!db) return;
       const [c, p, l, s] = await Promise.all([
-        db.from('courses').select('code,name').order('code'),
+        db.from('courses').select('code,name,majors').order('code'),
         db.from('professors').select('id,name').order('name'),
         db.from('professor_courses').select('professor_id,course_code'),
         db.from('professor_course_stats').select('professor_id,review_count,pct_positive'),
@@ -94,7 +121,7 @@
       const err = c.error || p.error || l.error || s.error;
       if (err) return showError(document.getElementById('courses'), 'ما قدرنا نحمّل البيانات: ' + err.message);
       courses = c.data; profs = p.data; links = l.data; stats = s.data;
-      render();
+      renderMajors(); render();
     }
 
     document.getElementById('q').addEventListener('input', render);

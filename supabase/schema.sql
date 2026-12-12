@@ -12,8 +12,9 @@ create table if not exists professors (
 
 -- المقررات
 create table if not exists courses (
-  code  text primary key check (code ~ '^[A-Z]{2,5}[0-9]{3}[A-Z]?$'),
-  name  text
+  code    text primary key check (code ~ '^[A-Z]{2,5}[0-9]{3}[A-Z]?$'),
+  name    text,
+  majors  text[] not null default '{}'   -- التخصصات اللي المقرر في خطتها: IT / CS / DS
 );
 
 -- مين يدرّس أي مقرر

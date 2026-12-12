@@ -111,4 +111,7 @@ python3 scripts/clean_data.py responses.xlsx out/
 يطلع `seed.sql` و`names_review.csv` (الأسماء اللي انضمت لبعض) و`skipped_rows.csv` (الردود اللي ما انفهم مقررها أو دكتورها).
 لتصحيح اسم دكتور: أضيفيه في `ALIASES` داخل السكربت.
 
+خطط التخصصات (IT وCS وDS) في `scripts/plans/`، ومنها تنأخذ أسماء المقررات الرسمية والتخصص.
+الرموز اللي مو موجودة في أي خطة تنحذف.
+
 لإضافة كلمات للفلتر: عدّلي القائمة `BAD_WORDS` في `lib/filter.js`.
