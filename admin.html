@@ -7,12 +7,12 @@
   <title>لوحة التحكم — PMAUrate</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="/css/style.css">
+  <link rel="stylesheet" href="css/style.css">
 </head>
 <body>
   <header class="site">
     <div class="wrap">
-      <a class="logo" href="/">PMAU<span>rate</span></a>
+      <a class="logo" href="./">PMAU<span>rate</span></a>
       <nav><button id="logout" class="link-btn" style="color:#dbe7f0" hidden>تسجيل خروج</button></nav>
     </div>
   </header>
@@ -60,8 +60,8 @@
   </main>
 
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-  <script src="/js/config.js"></script>
-  <script src="/js/common.js"></script>
+  <script src="js/config.js"></script>
+  <script src="js/common.js"></script>
   <script>
     const msg = document.getElementById('msg');
     const flash = (text, ok = true) => { msg.innerHTML = `<div class="notice ${ok ? 'ok' : 'error'}">${esc(text)}</div>`; };

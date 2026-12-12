@@ -7,13 +7,13 @@
   <meta name="description" content="آراء الطلاب والطالبات في دكاترة مقررات التخصص. مبادرة طلابية مستقلة.">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="/css/style.css">
+  <link rel="stylesheet" href="css/style.css">
 </head>
 <body>
   <header class="site">
     <div class="wrap">
-      <a class="logo" href="/">PMAU<span>rate</span></a>
-      <nav><a href="/add">أضف تقييم</a><a href="/about">عن الموقع</a></nav>
+      <a class="logo" href="./">PMAU<span>rate</span></a>
+      <nav><a href="add.html">أضف تقييم</a><a href="about.html">عن الموقع</a></nav>
     </div>
   </header>
 
@@ -39,8 +39,8 @@
   </footer>
 
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-  <script src="/js/config.js"></script>
-  <script src="/js/common.js"></script>
+  <script src="js/config.js"></script>
+  <script src="js/common.js"></script>
   <script>
     let courses = [], profs = [], links = [], stats = [];
     const MAJORS = [['', 'الكل'], ['IT', 'تقنية المعلومات'], ['CS', 'علوم الحاسب'], ['DS', 'علوم البيانات']];
@@ -60,7 +60,7 @@
 
     function courseCard(c) {
       const n = links.filter(l => l.course_code === c.code).length;
-      return `<a class="card" href="/course?code=${encodeURIComponent(c.code)}">
+      return `<a class="card" href="course.html?code=${encodeURIComponent(c.code)}">
         <div class="code">${esc(c.code)}</div>
         <div>${esc(c.name || '')}</div>
         <div class="sub">${n} ${n === 1 ? 'دكتور' : 'دكاترة'}</div>
@@ -102,7 +102,7 @@
         const s = stats.filter(x => x.professor_id === p.id);
         const count = s.reduce((a, x) => a + x.review_count, 0);
         const pct = count ? Math.round(s.reduce((a, x) => a + x.pct_positive * x.review_count, 0) / count) : null;
-        return `<a class="card" href="/professor?id=${p.id}">
+        return `<a class="card" href="professor.html?id=${p.id}">
           <div><strong>${esc(p.name)}</strong></div>
           <div style="margin:4px 0">${pctBadge(pct)}</div>
           <div class="sub">${count} تقييم</div>
