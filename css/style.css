@@ -62,7 +62,7 @@ header.site nav a {
 }
 header.site nav a:hover { color: var(--ink); background: var(--card); text-decoration: none; }
 
-main { padding: 26px 0 56px; }
+main.wrap { padding-top: 26px; padding-bottom: 56px; }
 
 /* البداية */
 .hero {
