@@ -54,6 +54,12 @@
     return `<span class="pct ${level(p)}">${p}٪ ${suffix}</span>`;
   };
 
+  // حلقة النسبة
+  window.pctRing = function (p, big = false, label = 'إيجابية') {
+    if (p === null || p === undefined) return '<div class="ring-wrap"><div class="ring" style="--p:0"><b>—</b></div><small>ما فيه تقييم</small></div>';
+    return `<div class="ring-wrap"><div class="ring ${big ? 'big ' : ''}${level(p)}" style="--p:${p}" role="img" aria-label="${p}٪ ${label}"><b>${p}٪</b></div><small>${label}</small></div>`;
+  };
+
   window.bar = function (label, p) {
     if (p === null || p === undefined) return '';
     return `<div><div class="bar-label"><span>${label}</span><span>${p}٪</span></div>

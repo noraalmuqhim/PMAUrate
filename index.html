@@ -7,12 +7,13 @@
   <meta name="description" content="آراء الطلاب والطالبات في دكاترة مقررات التخصص. مبادرة طلابية مستقلة.">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css">
   <link rel="stylesheet" href="css/style.css">
 </head>
 <body>
   <header class="site">
     <div class="wrap">
-      <a class="logo" href="./">PMAU<span>rate</span></a>
+      <a class="logo" href="./"><bdi dir="ltr">PMAU<span>rate</span></bdi></a>
       <nav><a href="add.html">أضف تقييم</a><a href="about.html">عن الموقع</a></nav>
     </div>
   </header>
@@ -21,15 +22,22 @@
     <section class="hero">
       <h1>اختر دكتورك بثقة</h1>
       <p>تجارب حقيقية من الطلاب والطالبات في مقررات التخصص</p>
-      <input id="q" class="search" type="search" placeholder="ابحث بالمقرر أو اسم الدكتور" autocomplete="off">
+      <div class="search-box">
+        <input id="q" class="search" type="search" placeholder="ابحث برمز المقرر أو اسم الدكتور" autocomplete="off" aria-label="بحث">
+      </div>
+      <div class="quick">جرّب:
+        <button type="button" data-q="IT351">IT351</button>
+        <button type="button" data-q="CS240">CS240</button>
+        <button type="button" data-q="DS363">DS363</button>
+      </div>
     </section>
 
     <div id="profSection" hidden>
-      <h2 class="section">الدكاترة</h2>
+      <h2 class="section"><i class="fa-solid fa-user-tie"></i>الدكاترة</h2>
       <div id="profs" class="grid"></div>
     </div>
 
-    <h2 class="section" id="coursesTitle">المقررات</h2>
+    <h2 class="section" id="coursesTitle"><i class="fa-solid fa-book-open"></i>المقررات</h2>
     <div class="tags" id="majors" style="margin-bottom:14px"></div>
     <div id="courses"><div class="empty">جاري التحميل…</div></div>
   </main>
@@ -62,7 +70,7 @@
       const n = links.filter(l => l.course_code === c.code).length;
       return `<a class="card" href="course.html?code=${encodeURIComponent(c.code)}">
         <div class="code">${esc(c.code)}</div>
-        <div>${esc(c.name || '')}</div>
+        <div class="cname">${esc(c.name || '')}</div>
         <div class="sub">${n} ${n === 1 ? 'دكتور' : 'دكاترة'}</div>
       </a>`;
     }
@@ -86,7 +94,7 @@
       courseList.forEach(c => (groups[isMajor(c) ? year(c) : 'g'] ||= []).push(c));
       const order = [...Object.keys(groups).filter(k => k !== 'g').sort(), ...(groups.g ? ['g'] : [])];
       coursesEl.innerHTML = courseList.length ? order.map(k => `
-        <h3 class="sub" style="margin:18px 0 8px">${k === 'g' ? 'مواد عامة' : YEARS[k] || ''}</h3>
+        <h3 class="year">${k === 'g' ? 'مواد عامة' : YEARS[k] || ''}</h3>
         <div class="grid">${groups[k].map(courseCard).join('')}</div>`).join('')
         : '<div class="empty">ما فيه مقررات مطابقة</div>';
 
@@ -102,10 +110,9 @@
         const s = stats.filter(x => x.professor_id === p.id);
         const count = s.reduce((a, x) => a + x.review_count, 0);
         const pct = count ? Math.round(s.reduce((a, x) => a + x.pct_positive * x.review_count, 0) / count) : null;
-        return `<a class="card" href="professor.html?id=${p.id}">
-          <div><strong>${esc(p.name)}</strong></div>
-          <div style="margin:4px 0">${pctBadge(pct)}</div>
-          <div class="sub">${count} تقييم</div>
+        return `<a class="card prof-card" href="professor.html?id=${p.id}">
+          ${pctRing(pct)}
+          <div class="body"><strong>${esc(p.name)}</strong><div class="sub">${count} تقييم</div></div>
         </a>`;
       }).join('');
     }
@@ -125,6 +132,9 @@
     }
 
     document.getElementById('q').addEventListener('input', render);
+    document.querySelectorAll('[data-q]').forEach(b => b.onclick = () => {
+      const q = document.getElementById('q'); q.value = b.dataset.q; render(); q.focus();
+    });
     load();
   </script>
 </body>

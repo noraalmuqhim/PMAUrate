@@ -6,27 +6,28 @@
   <title>المقرر — PMAUrate</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css">
   <link rel="stylesheet" href="css/style.css">
 </head>
 <body>
   <header class="site">
     <div class="wrap">
-      <a class="logo" href="./">PMAU<span>rate</span></a>
+      <a class="logo" href="./"><bdi dir="ltr">PMAU<span>rate</span></bdi></a>
       <nav><a href="add.html">أضف تقييم</a><a href="about.html">عن الموقع</a></nav>
     </div>
   </header>
 
   <main class="wrap">
-    <div class="row stack">
+    <div class="page-head">
       <div>
-        <h1 id="title" style="margin:0">…</h1>
-        <div id="subtitle" class="sub" style="color:var(--muted)"></div>
+        <h1 id="title">…</h1>
+        <div id="subtitle" class="sub"></div>
       </div>
-      <a id="addBtn" class="btn" href="add.html">أضف تقييم</a>
+      <a id="addBtn" class="btn" href="add.html"><i class="fa-solid fa-plus"></i>أضف تقييم</a>
     </div>
 
-    <h2 class="section">الدكاترة اللي يدرّسون المقرر</h2>
-    <p class="hint">مرتبين حسب نسبة التجارب الإيجابية وعدد التقييمات</p>
+    <h2 class="section"><i class="fa-solid fa-user-tie"></i>الدكاترة اللي يدرّسون المقرر</h2>
+    <p class="hint" style="margin-top:-6px">مرتبين حسب نسبة التجارب الإيجابية وعدد التقييمات</p>
     <div id="list" class="list"><div class="empty">جاري التحميل…</div></div>
   </main>
 
@@ -70,18 +71,18 @@
       if (!rows.length) { list.innerHTML = '<div class="empty">ما فيه دكاترة مضافين لهذا المقرر بعد.</div>'; return; }
 
       list.innerHTML = rows.map(({ prof, stat }) => `
-        <a class="card" href="professor.html?id=${prof.id}&course=${encodeURIComponent(code)}">
-          <div class="row">
-            <strong>${esc(prof.name)}</strong>
-            ${pctBadge(stat ? stat.pct_positive : null)}
-          </div>
+        <a class="card prof-card" href="professor.html?id=${prof.id}&course=${encodeURIComponent(code)}">
+          ${pctRing(stat ? stat.pct_positive : null)}
+          <div class="body">
+          <strong>${esc(prof.name)}</strong>
           ${stat ? `
             <div class="tags" style="margin-top:8px">
               ${CRITERIA.map(([k, label]) => stat['pct_' + k] !== null
                 ? `<span class="tag ${level(stat['pct_' + k])}">${label} ${stat['pct_' + k]}٪</span>` : '').join('')}
             </div>
             <div class="sub" style="margin-top:6px">${stat.review_count} تقييم${stat.review_count < 3 ? ' · عدد قليل، خذها بحذر' : ''}</div>`
-          : ''}
+          : '<div class="sub">لا توجد تقييمات بعد</div>'}
+          </div>
         </a>`).join('');
     })();
   </script>
